@@ -1,0 +1,1559 @@
+<!doctype html>
+<html lang="id">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kay Adventure</title>
+<meta name="claude:search" content="Kay Adventure adalah gim petualangan pixel art di browser. Pemain menggerakkan Kay di tiga level, mengumpulkan koin, dan membuka peti. Bisa dimainkan dengan keyboard atau kontrol sentuh.">
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2f2a3b;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#game { position: fixed; inset: 0; }
+canvas { image-rendering: pixelated; }
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: #fde8ef;
+  color: #5b4358;
+  font: 600 18px system-ui, sans-serif;
+}
+#rotate button {
+  font: inherit;
+  padding: 10px 20px;
+  border: 2px solid #5b4358;
+  border-radius: 12px;
+  background: #fff6e4;
+  color: inherit;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate:not(.skipped) { display: flex; }
+}
+</style>
+
+    <div id="game"></div>
+    <div id="rotate">
+      <p>Putar perangkat ke posisi mendatar (landscape)</p>
+      <button id="rotate-skip" type="button">Tetap main</button>
+    </div>
+    <script>
+(function(){
+  function show(t){
+    var d=document.getElementById('diag');
+    if(!d){d=document.createElement('div');d.id='diag';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;padding:12px;background:#fff6e4;color:#5b4358;font:14px sans-serif';document.body.appendChild(d);}
+    d.textContent+=t+' ';
+  }
+  window.addEventListener('error',function(e){
+    if(e.target&&e.target.tagName==='SCRIPT')show('Phaser gagal dimuat. Cek internet, atau buka lewat link web.');
+    else if(e.message)show('Error: '+e.message);
+  },true);
+  window.addEventListener('load',function(){
+    setTimeout(function(){if(!document.querySelector('canvas'))show('Game tidak mulai. Alamat: '+location.protocol);},4000);
+  });
+  var b=document.getElementById('rotate-skip');
+  if(b)b.onclick=function(){document.getElementById('rotate').classList.add('skipped');};
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+<script>
+"use strict";
+(() => {
+  var __create = Object.create;
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
+
+  // g:phaser
+  var require_phaser = __commonJS({
+    "g:phaser"(exports, module) {
+      module.exports = window.Phaser;
+    }
+  });
+
+  // src/main.ts
+  var import_phaser13 = __toESM(require_phaser(), 1);
+
+  // src/config/gameConfig.ts
+  var import_phaser12 = __toESM(require_phaser(), 1);
+
+  // src/config/constants.ts
+  var GAME_W = 480;
+  var GAME_H = 270;
+  var TILE = 16;
+  var WORLD_W = 960;
+  var WORLD_H = 640;
+  var PLAYER_SPEED = 80;
+  var INTERACT_RADIUS = 30;
+  var COLORS = {
+    ink: 5981016,
+    cream: 16774884,
+    pink: 16234184,
+    mint: 12575668
+  };
+  var FONT = { fontFamily: "monospace", fontSize: "10px", color: "#5b4358" };
+  var EVENTS = {
+    dialog: "dialog:show",
+    action: "input:action",
+    score: "score:changed",
+    complete: "level:complete"
+  };
+
+  // src/scenes/BootScene.ts
+  var import_phaser = __toESM(require_phaser(), 1);
+  var BootScene = class extends import_phaser.default.Scene {
+    constructor() {
+      super("BootScene");
+    }
+    create() {
+      this.scene.start("PreloadScene");
+    }
+  };
+
+  // src/scenes/PreloadScene.ts
+  var import_phaser2 = __toESM(require_phaser(), 1);
+
+  // src/assets/kayFrames.ts
+  var KAY_W = 16;
+  var KAY_H = 22;
+  var PALETTE = {
+    h: "#8a5a3b",
+    H: "#ad7750",
+    w: "#ffffff",
+    y: "#ffd66b",
+    s: "#ffd9bd",
+    e: "#4a3345",
+    k: "#f5a3a3",
+    c: "#fff0cf",
+    p: "#f59ab5",
+    P: "#d9799a",
+    b: "#9c6b43",
+    B: "#7a5033",
+    o: "#6b4430"
+  };
+  var UPPER = {
+    down: [
+      "................",
+      ".....hhhhhh.....",
+      "...hhHHhhhhhh...",
+      "..wwhhhhhHHhhh..",
+      "..wywhhhhhhhhh..",
+      "..hwhsssshsshh..",
+      "..hhsssssssshh..",
+      "..hhsesssseshh..",
+      "..hhskssssksh...",
+      "...h.ssssss.hh..",
+      "......ssss......",
+      "....bccccccb....",
+      "...sbccccccbs...",
+      "...sbccccccbs...",
+      "....cccccccc....",
+      "....pppppppp....",
+      "...pppppppppp...",
+      "...PpPppPpPpP..."
+    ],
+    up: [
+      "................",
+      ".....hhhhhh.....",
+      "...hhhhhhHHhh...",
+      "..hhhHHhhhhwwh..",
+      "..hhhhhhhhhwyw..",
+      "..hhhhhhhhhhwh..",
+      "..hhHhhhhhhhhh..",
+      "..hhhhhhhHhhhh..",
+      "..hhhhhhhhhhh...",
+      "...h.hhhhhh.hh..",
+      "......ssss......",
+      "....cbbbbbbc....",
+      "...scbbbbbbcs...",
+      "...scbBBBBbcs...",
+      "....cbbbbbbc....",
+      "....pbbbbbbp....",
+      "...pppppppppp...",
+      "...PpPppPpPpP..."
+    ],
+    side: [
+      "................",
+      "......hhhhh.....",
+      "....hhHHhhhhh...",
+      "...hhhhhhHHhhh..",
+      "...hhhhhhhwwhh..",
+      "...sssshhhwywh..",
+      "...ssssshhhwhh..",
+      "...sessshhhhhh..",
+      "...skssshhhhh...",
+      "....sssss.hhh...",
+      "......sss.......",
+      ".....ccccbbb....",
+      ".....cscccbBb...",
+      ".....cscccbBb...",
+      ".....cccccbbb...",
+      ".....pppppp.....",
+      "....pppppppp....",
+      "....PpPpPpPp...."
+    ]
+  };
+  var LEGS = {
+    down: [
+      [".....ss..ss.....", ".....ss..ss.....", ".....oo..oo.....", "....ooo..ooo...."],
+      [".....ss..ss.....", ".....ss..oo.....", ".....oo..ooo....", "....ooo........."],
+      [".....ss..ss.....", ".....oo..ss.....", "....ooo..oo.....", ".........ooo...."]
+    ],
+    up: [
+      [".....ss..ss.....", ".....ss..ss.....", ".....oo..oo.....", ".....oo..oo....."],
+      [".....ss..ss.....", ".....ss..oo.....", ".....oo..oo.....", ".....oo........."],
+      [".....ss..ss.....", ".....oo..ss.....", ".....oo..oo.....", ".........oo....."]
+    ],
+    side: [
+      [".......ss.......", ".......ss.......", ".......oo.......", ".....oooo......."],
+      ["......ssss......", ".....ss..ss.....", "....oo....oo....", "...ooo...ooo...."],
+      [".......ss.......", "......ssss......", "......oooo......", ".....oo.oo......"]
+    ]
+  };
+
+  // src/assets/kayArt.ts
+  var DIRS = ["down", "up", "side"];
+  var POSES = [0, 1, 2];
+  function createKayTexture(scene) {
+    if (scene.textures.exists("kay")) return;
+    const texture = scene.textures.createCanvas("kay", KAY_W * POSES.length, KAY_H * DIRS.length);
+    if (!texture) throw new Error("Gagal membuat tekstur Kay");
+    const ctx = texture.getContext();
+    DIRS.forEach((dir, row) => {
+      POSES.forEach((pose) => {
+        const lines = [...UPPER[dir], ...LEGS[dir][pose]];
+        lines.forEach((line, y) => {
+          [...line].forEach((ch, x) => {
+            const color = PALETTE[ch];
+            if (!color) return;
+            ctx.fillStyle = color;
+            ctx.fillRect(pose * KAY_W + x, row * KAY_H + y, 1, 1);
+          });
+        });
+        texture.add(`${dir}${pose}`, 0, pose * KAY_W, row * KAY_H, KAY_W, KAY_H);
+      });
+    });
+    texture.refresh();
+  }
+  function createKayAnimations(scene) {
+    DIRS.forEach((dir) => {
+      if (scene.anims.exists(`walk-${dir}`)) return;
+      scene.anims.create({
+        key: `walk-${dir}`,
+        frames: [1, 0, 2, 0].map((p) => ({ key: "kay", frame: `${dir}${p}` })),
+        frameRate: 8,
+        repeat: -1
+      });
+      scene.anims.create({
+        key: `idle-${dir}`,
+        frames: [{ key: "kay", frame: `${dir}0` }],
+        frameRate: 1,
+        repeat: -1
+      });
+    });
+  }
+
+  // src/assets/levels/helpers.ts
+  function touches(x, y, rects, mx, my) {
+    return rects.some(([px, py, w, h]) => x > px - mx && x < px + w + mx && y > py - my && y < py + h + my);
+  }
+  function scatter(count, stepX, stepY, paths3) {
+    const points = [];
+    for (let i = 0; i < count; i++) {
+      const x = 48 + i * stepX % 864;
+      const y = 64 + (i * stepY + i % 7 * 29) % 520;
+      if (!touches(x, y, paths3, 6, 6)) points.push([x, y]);
+    }
+    return points;
+  }
+  function border() {
+    const points = [];
+    for (let x = 16; x < 960; x += 34) points.push([x, 28], [x, 622]);
+    for (let y = 66; y < 600; y += 36) points.push([18, y], [942, y]);
+    return points;
+  }
+
+  // src/assets/levels/level1.ts
+  var paths = [
+    [80, 304, 512, 32],
+    [560, 144, 32, 192],
+    [560, 144, 256, 32],
+    [304, 224, 32, 96],
+    [416, 320, 32, 192],
+    [416, 480, 288, 32]
+  ];
+  var trees = [
+    // pohon di dalam peta
+    [120, 250],
+    [200, 130],
+    [460, 110],
+    [480, 220],
+    [680, 90],
+    [860, 210],
+    [660, 300],
+    [280, 430],
+    [340, 540],
+    [620, 420],
+    [800, 520],
+    [120, 420],
+    [880, 430],
+    [500, 400]
+  ];
+  var level1 = {
+    id: 1,
+    name: "Green Meadow",
+    theme: {
+      base: "#aedd94",
+      speck: "#93cc7c",
+      speckLight: "#c6ebad",
+      path: "#f1dcae",
+      pathEdge: "#d9b98a",
+      pathDot: "#e2c794",
+      petals: ["#ffffff", "#f7a8c4", "#ffe27a"]
+    },
+    spawn: [160, 320],
+    chest: [796, 158],
+    coins: [
+      [224, 320],
+      [272, 320],
+      [320, 256],
+      [320, 288],
+      [392, 320],
+      [432, 360],
+      [432, 410],
+      [432, 456],
+      [480, 496],
+      [560, 496],
+      [640, 496],
+      [576, 280],
+      [576, 230],
+      [576, 160],
+      [640, 160],
+      [720, 160],
+      [150, 450],
+      [740, 330],
+      [360, 130],
+      [880, 540]
+    ],
+    paths,
+    props: {
+      tree: [...trees, ...border()],
+      rock: [
+        [232, 368],
+        [500, 270],
+        [640, 220],
+        [760, 420],
+        [180, 500],
+        [540, 560],
+        [860, 300],
+        [96, 200]
+      ],
+      fence: [
+        [224, 232],
+        [240, 232],
+        [256, 232],
+        [272, 232],
+        [368, 232],
+        [384, 232],
+        [400, 232],
+        [416, 232]
+      ],
+      house: [[320, 196]]
+    },
+    flowers: scatter(170, 197, 113, paths),
+    objects: [
+      { x: 210, y: 292, texture: "sign", messages: ["Selamat datang di Green Meadow, Kay!"] },
+      { x: 624, y: 196, texture: "well", messages: ["Plung... airnya jernih sekali.", "Kay membuat sebuah harapan kecil."] },
+      { x: 376, y: 276, texture: "mailbox", messages: ['Ada surat: "Petualangan menantimu!"', "Kotak suratnya sudah kosong."] }
+    ]
+  };
+
+  // src/assets/levels/level2.ts
+  var paths2 = [
+    [48, 96, 256, 32],
+    [272, 96, 32, 224],
+    [144, 288, 160, 32],
+    [144, 288, 32, 224],
+    [144, 480, 320, 32],
+    [432, 256, 32, 256],
+    [432, 256, 240, 32],
+    [640, 128, 32, 160],
+    [640, 128, 224, 32],
+    [832, 128, 32, 400],
+    [640, 496, 224, 32]
+  ];
+  var forest = [];
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 20; col++) {
+      const x = 56 + col * 45 + row * 17 % 22;
+      const y = 72 + row * 45 + col * 13 % 16;
+      if (x < 920 && y < 590 && !touches(x, y, paths2, 20, 26)) forest.push([x, y]);
+    }
+  }
+  var level2 = {
+    id: 2,
+    name: "Whispering Forest",
+    theme: {
+      base: "#6fa876",
+      speck: "#578f63",
+      speckLight: "#8cc08a",
+      path: "#cdb48c",
+      pathEdge: "#a98f6c",
+      pathDot: "#b9a07a",
+      petals: ["#d9c8ff", "#ffffff", "#f7a8c4"]
+    },
+    spawn: [80, 108],
+    chest: [668, 510],
+    coins: [
+      [130, 112],
+      [190, 112],
+      [250, 112],
+      [288, 160],
+      [288, 230],
+      [220, 304],
+      [160, 350],
+      [160, 420],
+      [220, 496],
+      [300, 496],
+      [380, 496],
+      [448, 430],
+      [448, 340],
+      [520, 272],
+      [590, 272],
+      [656, 200],
+      [730, 144],
+      [848, 220],
+      [848, 340],
+      [760, 512]
+    ],
+    paths: paths2,
+    props: {
+      pine: [...forest, ...border()],
+      bush: [[120, 140], [326, 190], [110, 330], [200, 450], [480, 330], [600, 240], [700, 180], [800, 470]],
+      rock: [[240, 70], [250, 260], [330, 462], [410, 420], [690, 260], [880, 300]]
+    },
+    flowers: scatter(90, 211, 97, paths2),
+    objects: [
+      { x: 110, y: 78, texture: "sign", messages: ["Whispering Forest. Ikuti jalannya!"] },
+      { x: 396, y: 530, texture: "sign", messages: ["Ssst... pepohonan seperti berbisik."] }
+    ]
+  };
+
+  // src/assets/levels/level3.ts
+  var level3 = {
+    id: 3,
+    name: "Sunny Island",
+    theme: {
+      base: "#f6e3a8",
+      speck: "#e6cd8a",
+      speckLight: "#fff2c4",
+      path: "#d8ad75",
+      pathEdge: "#b88a58",
+      pathDot: "#c49862",
+      petals: ["#ff8fa3", "#ffb257", "#ffffff"]
+    },
+    spawn: [160, 340],
+    chest: [760, 480],
+    coins: [
+      [210, 340],
+      [270, 300],
+      [330, 250],
+      [260, 200],
+      [180, 250],
+      [150, 420],
+      [250, 470],
+      [340, 440],
+      [400, 370],
+      [440, 290],
+      [510, 280],
+      [580, 260],
+      [640, 200],
+      [720, 160],
+      [780, 230],
+      [680, 280],
+      [580, 400],
+      [640, 440],
+      [700, 510],
+      [380, 180]
+    ],
+    paths: [],
+    props: {
+      palm: [[120, 300], [300, 180], [200, 420], [420, 420], [620, 150], [820, 190], [700, 220], [820, 450]],
+      plant: [[140, 250], [230, 260], [360, 320], [300, 500], [560, 230], [760, 290], [680, 440]],
+      rock: [[100, 380], [360, 500], [470, 250], [740, 110], [800, 520]]
+    },
+    flowers: [],
+    objects: [{ x: 196, y: 318, texture: "sign", messages: ["Sunny Island. Hati-hati, lautnya dalam!"] }],
+    land: [
+      [290, 340, 230, 200],
+      [670, 220, 190, 130],
+      [500, 285, 130, 55],
+      [710, 470, 150, 100],
+      [580, 420, 110, 50]
+    ]
+  };
+  level3.flowers = scatter(120, 223, 131, []).filter(([x, y]) => level3.land.some(([cx, cy, rx, ry]) => ((x - cx) / (rx - 14)) ** 2 + ((y - cy) / (ry - 14)) ** 2 < 1));
+
+  // src/assets/levels/index.ts
+  var LEVELS = [level1, level2, level3];
+  var getLevel = (id) => LEVELS.find((level) => level.id === id) ?? level1;
+
+  // src/assets/levels/solids.ts
+  var PROP_SOLIDS = {
+    tree: { w: 12, h: 10, dy: 14 },
+    rock: { w: 16, h: 9, dy: 1 },
+    fence: { w: 16, h: 6, dy: 3 },
+    house: { w: 52, h: 30, dy: 12 },
+    pine: { w: 12, h: 10, dy: 14 },
+    bush: { w: 14, h: 8, dy: 3 },
+    palm: { w: 8, h: 8, dy: 17 },
+    plant: { w: 10, h: 6, dy: 4 }
+  };
+  var OBJECT_SIZE = { sign: [16, 18], well: [24, 28], mailbox: [14, 20] };
+  var isLand = (x, y, land) => land.some(([cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1);
+  function buildSolids(level) {
+    const boxes = [];
+    for (const [kind, points] of Object.entries(level.props)) {
+      const s = PROP_SOLIDS[kind];
+      for (const [x, y] of points ?? []) boxes.push({ x, y: y + s.dy, w: s.w, h: s.h });
+    }
+    for (const o of level.objects) {
+      const [w, h] = OBJECT_SIZE[o.texture];
+      boxes.push({ x: o.x, y: o.y + h / 2 - 4, w: w - 4, h: 8 });
+    }
+    boxes.push({ x: level.chest[0], y: level.chest[1] + 6, w: 18, h: 9 });
+    if (level.land) {
+      for (let ty = 0; ty < WORLD_H / TILE; ty++) {
+        let start = -1;
+        for (let tx = 0; tx <= WORLD_W / TILE; tx++) {
+          const water = tx < WORLD_W / TILE && !isLand(tx * TILE + 8, ty * TILE + 8, level.land);
+          if (water && start < 0) start = tx;
+          if (!water && start >= 0) {
+            const w = (tx - start) * TILE;
+            boxes.push({ x: start * TILE + w / 2, y: ty * TILE + 8, w, h: TILE });
+            start = -1;
+          }
+        }
+      }
+    }
+    return boxes;
+  }
+
+  // src/assets/worldArt.ts
+  function make(scene, key, w, h, draw) {
+    if (scene.textures.exists(key)) return;
+    const texture = scene.textures.createCanvas(key, w, h);
+    if (!texture) throw new Error(`Gagal membuat tekstur ${key}`);
+    draw(texture.getContext());
+    texture.refresh();
+  }
+  function rect(ctx, color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function blob(ctx, color, cx, cy, rx, ry) {
+    for (let y = -ry; y <= ry; y++) {
+      const half = Math.round(rx * Math.sqrt(1 - y * y / (ry * ry)));
+      rect(ctx, color, cx - half, cy + y, half * 2, 1);
+    }
+  }
+  function drawGround(ctx, level) {
+    const { theme, land } = level;
+    rect(ctx, theme.base, 0, 0, WORLD_W, WORLD_H);
+    for (let ty = 0; ty < WORLD_H / TILE; ty++) {
+      for (let tx = 0; tx < WORLD_W / TILE; tx++) {
+        const n = (tx * 37 + ty * 91 + tx * ty * 7) % 23;
+        const x = tx * TILE + n % 11;
+        const y = ty * TILE + n * 3 % 11;
+        if (land && !isLand(tx * TILE + 8, ty * TILE + 8, land)) {
+          rect(ctx, "#6cc3df", tx * TILE, ty * TILE, TILE, TILE);
+          if (n < 5) rect(ctx, "#a7e0ee", x, y, 5, 1);
+          const shore = [[-8, 8], [24, 8], [8, -8], [8, 24]].some(([dx, dy]) => isLand(tx * TILE + dx, ty * TILE + dy, land));
+          if (shore) rect(ctx, "#e8fbff", tx * TILE + 2, ty * TILE + 6 + n % 4, 12, 2);
+        } else if (n < 9) {
+          rect(ctx, theme.speck, x, y, 1, 3);
+          rect(ctx, theme.speck, x + 2, y + 1, 1, 2);
+        } else if (n < 12) {
+          rect(ctx, theme.speckLight, x, y, 2, 1);
+        }
+      }
+    }
+    level.paths.forEach(([x, y, w, h]) => rect(ctx, theme.pathEdge, x - 2, y - 2, w + 4, h + 4));
+    level.paths.forEach(([x, y, w, h]) => {
+      rect(ctx, theme.path, x, y, w, h);
+      for (let i = 5; i < w * h; i += 137) rect(ctx, theme.pathDot, x + i % w, y + Math.floor(i / w), 2, 1);
+    });
+    level.flowers.forEach(([x, y], i) => {
+      const petal = theme.petals[i % theme.petals.length];
+      rect(ctx, "#4f8f52", x, y + 2, 1, 3);
+      rect(ctx, petal, x - 2, y, 5, 1);
+      rect(ctx, petal, x, y - 2, 1, 5);
+      rect(ctx, "#f0a43c", x, y, 1, 1);
+    });
+  }
+  function createWorldTextures(scene) {
+    LEVELS.forEach((level) => {
+      make(scene, `ground-${level.id}`, WORLD_W, WORLD_H, (c) => drawGround(c, level));
+    });
+    make(scene, "lock", 12, 14, (c) => {
+      rect(c, "#fff6e4", 2, 0, 8, 2);
+      rect(c, "#fff6e4", 2, 2, 2, 5);
+      rect(c, "#fff6e4", 8, 2, 2, 5);
+      rect(c, "#ffd66b", 0, 6, 12, 8);
+      rect(c, "#5b4358", 5, 8, 2, 4);
+    });
+    make(scene, "pine", 32, 40, (c) => {
+      rect(c, "#6e4a35", 14, 30, 4, 9);
+      [[2, 8], [10, 11], [18, 14]].forEach(([top, half]) => {
+        for (let i = 0; i < 14; i++) {
+          const w = Math.round(half * (i + 1) / 14);
+          rect(c, i > 10 ? "#2f6b55" : "#3f8264", 16 - w, top + i, w * 2, 1);
+        }
+      });
+    });
+    make(scene, "bush", 20, 14, (c) => {
+      blob(c, "#3f7d4f", 10, 8, 10, 5);
+      blob(c, "#5a9c60", 7, 6, 6, 4);
+      rect(c, "#e8667f", 13, 6, 2, 2);
+      rect(c, "#e8667f", 6, 9, 2, 2);
+    });
+    make(scene, "palm", 40, 44, (c) => {
+      for (let i = 0; i < 28; i++) rect(c, i % 4 === 0 ? "#8a5a3b" : "#b07d52", 18 + Math.floor(i / 9), 14 + i, 4, 1);
+      blob(c, "#4fae6a", 9, 14, 9, 4);
+      blob(c, "#4fae6a", 30, 14, 9, 4);
+      blob(c, "#69c47a", 13, 7, 8, 4);
+      blob(c, "#69c47a", 27, 7, 8, 4);
+      blob(c, "#8a5a3b", 20, 14, 3, 3);
+    });
+    make(scene, "plant", 16, 14, (c) => {
+      blob(c, "#3fa46a", 4, 9, 4, 4);
+      blob(c, "#3fa46a", 12, 9, 4, 4);
+      blob(c, "#62c27d", 8, 7, 4, 6);
+      rect(c, "#ff8fa3", 7, 3, 3, 3);
+    });
+    make(scene, "tree", 32, 40, (c) => {
+      rect(c, "#8a5a3b", 13, 26, 6, 13);
+      blob(c, "#5f9e63", 16, 17, 15, 15);
+      blob(c, "#79b974", 14, 14, 12, 11);
+      blob(c, "#9bd08a", 11, 10, 5, 4);
+    });
+    make(scene, "rock", 18, 14, (c) => {
+      blob(c, "#8f8a9c", 9, 7, 9, 6);
+      blob(c, "#b7b2c2", 8, 5, 6, 3);
+    });
+    make(scene, "house", 64, 58, (c) => {
+      rect(c, "#fff0cf", 6, 24, 52, 33);
+      for (let i = 0; i < 24; i++) {
+        const half = 8 + i;
+        rect(c, i % 4 < 2 ? "#e8809f" : "#f59ab5", 32 - half, i + 1, half * 2, 1);
+      }
+      rect(c, "#9c6b43", 26, 38, 12, 19);
+      rect(c, "#ffd66b", 34, 47, 2, 2);
+      rect(c, "#9ed8ef", 11, 33, 10, 10);
+      rect(c, "#9ed8ef", 43, 33, 10, 10);
+      rect(c, "#9c6b43", 15, 33, 2, 10);
+      rect(c, "#9c6b43", 47, 33, 2, 10);
+    });
+    make(scene, "fence", 16, 14, (c) => {
+      rect(c, "#c99a6b", 0, 4, 16, 2);
+      rect(c, "#c99a6b", 0, 9, 16, 2);
+      rect(c, "#a8784f", 2, 1, 3, 13);
+      rect(c, "#a8784f", 11, 1, 3, 13);
+    });
+    make(scene, "sign", 16, 18, (c) => {
+      rect(c, "#8a5a3b", 7, 9, 3, 9);
+      rect(c, "#c99a6b", 1, 2, 14, 9);
+      rect(c, "#8a5a3b", 3, 4, 10, 1);
+      rect(c, "#8a5a3b", 3, 7, 8, 1);
+    });
+    make(scene, "well", 24, 28, (c) => {
+      rect(c, "#e8809f", 1, 2, 22, 5);
+      rect(c, "#8a5a3b", 3, 7, 2, 12);
+      rect(c, "#8a5a3b", 19, 7, 2, 12);
+      rect(c, "#b7b2c2", 2, 17, 20, 10);
+      rect(c, "#6fb7d9", 5, 18, 14, 3);
+      rect(c, "#8f8a9c", 2, 23, 20, 1);
+    });
+    make(scene, "mailbox", 14, 20, (c) => {
+      rect(c, "#8a5a3b", 6, 11, 2, 9);
+      rect(c, "#8fb8f0", 1, 3, 12, 9);
+      rect(c, "#ffffff", 3, 6, 8, 1);
+      rect(c, "#e8667f", 11, 0, 2, 6);
+    });
+    make(scene, "bubble", 12, 14, (c) => {
+      rect(c, "#5b4358", 0, 0, 12, 11);
+      rect(c, "#fff6e4", 1, 1, 10, 9);
+      rect(c, "#e8667f", 5, 2, 2, 5);
+      rect(c, "#e8667f", 5, 8, 2, 1);
+      rect(c, "#5b4358", 4, 11, 4, 2);
+    });
+    make(scene, "coin", 40, 10, (c) => {
+      [5, 3, 1, 3].forEach((half, i) => {
+        const cx = i * 10 + 5;
+        blob(c, "#c9822f", cx, 5, half, 4);
+        if (half > 1) blob(c, "#ffd66b", cx, 5, half - 1, 3);
+      });
+    });
+    const coin = scene.textures.get("coin");
+    for (let i = 0; i < 4; i++) if (!coin.has(`c${i}`)) coin.add(`c${i}`, 0, i * 10, 0, 10, 10);
+    if (!scene.anims.exists("coin-spin")) {
+      scene.anims.create({
+        key: "coin-spin",
+        frames: [0, 1, 2, 3].map((i) => ({ key: "coin", frame: `c${i}` })),
+        frameRate: 8,
+        repeat: -1
+      });
+    }
+    [0, 3, 6].forEach((lift, i) => {
+      make(scene, `chest${i}`, 20, 22, (c) => {
+        rect(c, "#8a5a3b", 1, 12, 18, 10);
+        rect(c, "#b77d4f", 2, 13, 16, 8);
+        if (lift > 0) rect(c, "#ffe27a", 2, 12 - lift, 16, lift);
+        rect(c, "#8a5a3b", 1, 6 - lift, 18, 6);
+        rect(c, "#c99a6b", 2, 7 - lift, 16, 4);
+        rect(c, "#ffd66b", 9, 10 - lift, 3, 4);
+      });
+    });
+  }
+
+  // src/save/settingsData.ts
+  var defaultSettings = () => ({ music: 0.6, sfx: 0.8, muted: false });
+  function parseSettings(raw) {
+    const fallback = defaultSettings();
+    try {
+      const d = JSON.parse(raw ?? "");
+      const volume = (v, other) => typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : other;
+      return { music: volume(d.music, fallback.music), sfx: volume(d.sfx, fallback.sfx), muted: d.muted === true };
+    } catch {
+      return fallback;
+    }
+  }
+  var stepVolume = (value, direction) => Math.min(5, Math.max(0, Math.round(value * 5) + direction)) / 5;
+
+  // src/systems/audio.ts
+  var KEY = "kay-adventure-settings";
+  var BEAT = 0.3;
+  var MELODY = [523, 659, 784, 659, 880, 784, 659, 0, 587, 698, 880, 698, 784, 659, 523, 0];
+  var BASS = [131, 175, 147, 196];
+  var settings = read();
+  var context;
+  var musicGain;
+  var sfxGain;
+  var nextTime = 0;
+  var beat = 0;
+  function read() {
+    try {
+      return parseSettings(localStorage.getItem(KEY));
+    } catch {
+      return parseSettings(null);
+    }
+  }
+  function apply() {
+    if (!context) return;
+    musicGain.gain.value = settings.muted ? 0 : settings.music * 0.12;
+    sfxGain.gain.value = settings.muted ? 0 : settings.sfx * 0.2;
+  }
+  var getSettings = () => ({ ...settings });
+  function updateSettings(change) {
+    settings = { ...settings, ...change };
+    apply();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(settings));
+    } catch {
+    }
+  }
+  function tone(out, type, frequency, start, length) {
+    if (!context) return;
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    envelope.gain.setValueAtTime(0.5, start);
+    envelope.gain.exponentialRampToValueAtTime(1e-3, start + length);
+    oscillator.connect(envelope).connect(out);
+    oscillator.start(start);
+    oscillator.stop(start + length);
+  }
+  function schedule() {
+    if (!context || context.state !== "running" || document.hidden) return;
+    if (nextTime < context.currentTime) nextTime = context.currentTime + 0.05;
+    while (nextTime < context.currentTime + 0.4) {
+      const note = MELODY[beat % MELODY.length];
+      if (note) tone(musicGain, "triangle", note, nextTime, BEAT * 0.9);
+      if (beat % 4 === 0) tone(musicGain, "sine", BASS[beat / 4 % BASS.length], nextTime, BEAT * 3.5);
+      nextTime += BEAT;
+      beat++;
+    }
+  }
+  function initAudio(scene) {
+    if (context) return;
+    context = scene.sound.context;
+    if (!context) return;
+    musicGain = context.createGain();
+    sfxGain = context.createGain();
+    musicGain.connect(context.destination);
+    sfxGain.connect(context.destination);
+    apply();
+    window.setInterval(schedule, 100);
+  }
+  function sfx(notes, step) {
+    if (!context || context.state !== "running") return;
+    const now = context.currentTime;
+    notes.forEach((frequency, i) => tone(sfxGain, "square", frequency, now + i * step, step * 1.6));
+  }
+  var playCoin = () => sfx([988, 1319], 0.07);
+  var playChest = () => sfx([196, 262, 330, 392], 0.09);
+  var playClick = () => sfx([660], 0.05);
+  var playVictory = () => sfx([523, 659, 784, 1047, 784, 1047], 0.13);
+
+  // src/scenes/PreloadScene.ts
+  var PreloadScene = class extends import_phaser2.default.Scene {
+    constructor() {
+      super("PreloadScene");
+    }
+    create() {
+      createKayTexture(this);
+      createKayAnimations(this);
+      createWorldTextures(this);
+      initAudio(this);
+      this.scene.start("MenuScene");
+    }
+  };
+
+  // src/scenes/MenuScene.ts
+  var import_phaser3 = __toESM(require_phaser(), 1);
+
+  // src/save/saveData.ts
+  var SAVE_VERSION = 1;
+  var LEVEL_COUNT = 3;
+  var defaultSave = () => ({ version: SAVE_VERSION, totalCoins: 0, highestUnlocked: 1, completed: [], best: {} });
+  var isCount = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
+  var isLevel = (n) => isCount(n) && n >= 1 && n <= LEVEL_COUNT;
+  function parseSave(raw) {
+    try {
+      const d = JSON.parse(raw);
+      if (d?.version !== SAVE_VERSION || !isCount(d.totalCoins) || !isLevel(d.highestUnlocked)) return null;
+      if (!Array.isArray(d.completed) || !d.completed.every(isLevel)) return null;
+      if (typeof d.best !== "object" || d.best === null || !Object.values(d.best).every(isCount)) return null;
+      return {
+        version: SAVE_VERSION,
+        totalCoins: d.totalCoins,
+        highestUnlocked: d.highestUnlocked,
+        completed: [...new Set(d.completed)],
+        best: { ...d.best }
+      };
+    } catch {
+      return null;
+    }
+  }
+  function applyCompletion(save, level, score) {
+    return {
+      version: SAVE_VERSION,
+      totalCoins: save.totalCoins + score,
+      highestUnlocked: Math.max(save.highestUnlocked, Math.min(level + 1, LEVEL_COUNT)),
+      completed: save.completed.includes(level) ? save.completed : [...save.completed, level],
+      best: { ...save.best, [level]: Math.max(save.best[level] ?? 0, score) }
+    };
+  }
+
+  // src/save/SaveManager.ts
+  var KEY2 = "kay-adventure-save";
+  var BACKUP_KEY = "kay-adventure-save-backup";
+  var memory = defaultSave();
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(KEY2);
+      if (raw === null) return memory;
+      const parsed = parseSave(raw);
+      if (parsed) return memory = parsed;
+      localStorage.setItem(BACKUP_KEY, raw);
+    } catch {
+    }
+    return memory;
+  }
+  function completeLevel(level, score) {
+    memory = applyCompletion(loadSave(), level, score);
+    try {
+      localStorage.setItem(KEY2, JSON.stringify(memory));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function resetSave() {
+    memory = defaultSave();
+    try {
+      localStorage.removeItem(KEY2);
+      localStorage.removeItem(BACKUP_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // src/ui/Button.ts
+  function createButton(scene, x, y, w, h, label, onPress) {
+    const bg = scene.add.graphics();
+    bg.fillStyle(COLORS.pink).fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+    bg.lineStyle(2, COLORS.ink).strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+    const text = scene.add.text(0, 0, label, FONT).setOrigin(0.5);
+    const hit = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    hit.on("pointerdown", () => {
+      playClick();
+      onPress();
+    });
+    return scene.add.container(x, y, [bg, text, hit]);
+  }
+
+  // src/scenes/MenuScene.ts
+  var MenuScene = class extends import_phaser3.default.Scene {
+    constructor() {
+      super("MenuScene");
+    }
+    create() {
+      this.cameras.main.fadeIn(250);
+      this.add.image(0, 0, "ground-1").setOrigin(0);
+      this.add.image(70, 190, "tree").setScale(2);
+      this.add.image(410, 190, "house").setScale(2);
+      this.add.text(GAME_W / 2, 40, "KAY ADVENTURE", {
+        ...FONT,
+        fontSize: "32px",
+        fontStyle: "bold",
+        stroke: "#fff6e4",
+        strokeThickness: 6
+      }).setOrigin(0.5);
+      this.add.text(GAME_W / 2, 70, "A little adventure, a lovely world.", {
+        ...FONT,
+        backgroundColor: "#fff6e4",
+        padding: { x: 6, y: 2 }
+      }).setOrigin(0.5);
+      this.add.image(GAME_W / 2, 118, "kay", "down0").setScale(3);
+      const start = () => this.scene.start("GameScene", { level: loadSave().highestUnlocked });
+      createButton(this, GAME_W / 2, 172, 130, 30, "MAIN", start);
+      createButton(this, GAME_W / 2, 208, 130, 30, "PILIH LEVEL", () => this.scene.start("LevelSelectScene"));
+      createButton(this, GAME_W / 2, 244, 130, 30, "PENGATURAN", () => this.scene.start("SettingsScene"));
+      this.input.keyboard?.once("keydown-SPACE", start);
+    }
+  };
+
+  // src/scenes/LevelSelectScene.ts
+  var import_phaser4 = __toESM(require_phaser(), 1);
+  var LevelSelectScene = class extends import_phaser4.default.Scene {
+    constructor() {
+      super("LevelSelectScene");
+    }
+    create() {
+      this.cameras.main.fadeIn(250);
+      const save = loadSave();
+      this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, COLORS.cream);
+      this.add.text(GAME_W / 2, 24, "PILIH LEVEL", { ...FONT, fontSize: "18px" }).setOrigin(0.5);
+      this.add.text(GAME_W / 2, 46, `Total koin: ${save.totalCoins}`, FONT).setOrigin(0.5);
+      LEVELS.forEach((level, i) => {
+        const x = 88 + i * 152;
+        const open = level.id <= save.highestUnlocked;
+        const done = save.completed.includes(level.id);
+        this.add.rectangle(x, 128, 140, 136, open ? COLORS.mint : 14012379).setStrokeStyle(2, COLORS.ink);
+        const thumb = this.add.image(x, 108, `ground-${level.id}`).setDisplaySize(126, 84);
+        if (!open) {
+          thumb.setTint(5591142);
+          this.add.image(x, 108, "lock").setScale(2);
+        }
+        this.add.text(x, 162, level.name, FONT).setOrigin(0.5);
+        const status = !open ? "Terkunci" : done ? `Selesai - Terbaik ${save.best[level.id] ?? 0}` : "Terbuka";
+        this.add.text(x, 180, status, FONT).setOrigin(0.5);
+        if (open) {
+          this.add.zone(x, 128, 140, 136).setInteractive({ useHandCursor: true }).on("pointerup", () => {
+            playClick();
+            this.scene.start("GameScene", { level: level.id });
+          });
+        }
+      });
+      createButton(this, GAME_W / 2, 234, 120, 30, "Kembali", () => this.scene.start("MenuScene"));
+    }
+  };
+
+  // src/scenes/SettingsScene.ts
+  var import_phaser5 = __toESM(require_phaser(), 1);
+  var SettingsScene = class extends import_phaser5.default.Scene {
+    constructor() {
+      super("SettingsScene");
+    }
+    create(data) {
+      if (data.confirm) {
+        this.confirmReset();
+        return;
+      }
+      const settings2 = getSettings();
+      this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, COLORS.cream);
+      this.add.text(GAME_W / 2, 34, "PENGATURAN", { ...FONT, fontSize: "18px" }).setOrigin(0.5);
+      this.volumeRow(72, "Musik", settings2.music, (v) => updateSettings({ music: v }));
+      this.volumeRow(110, "Efek", settings2.sfx, (v) => {
+        updateSettings({ sfx: v });
+        playCoin();
+      });
+      createButton(this, GAME_W / 2, 150, 160, 30, settings2.muted ? "Suara: MATI" : "Suara: AKTIF", () => {
+        updateSettings({ muted: !settings2.muted });
+        this.scene.restart({});
+      });
+      createButton(this, GAME_W / 2, 192, 160, 30, "Hapus Progres", () => this.scene.restart({ confirm: true }));
+      createButton(this, GAME_W / 2, 232, 120, 30, "Kembali", () => this.scene.start("MenuScene"));
+    }
+    confirmReset() {
+      this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, COLORS.cream);
+      this.add.text(GAME_W / 2, 80, "Hapus semua progres?", { ...FONT, fontSize: "18px" }).setOrigin(0.5);
+      this.add.text(GAME_W / 2, 112, "Level terbuka, koin, dan skor terbaik akan hilang.", FONT).setOrigin(0.5);
+      createButton(this, GAME_W / 2, 154, 160, 32, "Ya, Hapus", () => {
+        resetSave();
+        this.scene.restart({});
+      });
+      createButton(this, GAME_W / 2, 200, 160, 32, "Batal", () => this.scene.restart({}));
+    }
+    volumeRow(y, label, value, change) {
+      this.add.text(130, y, label, FONT).setOrigin(0.5);
+      this.add.text(GAME_W / 2 + 20, y, `${Math.round(value * 100)}%`, FONT).setOrigin(0.5);
+      const press = (direction) => () => {
+        change(stepVolume(value, direction));
+        this.scene.restart({});
+      };
+      createButton(this, 200, y, 40, 32, "-", press(-1));
+      createButton(this, 320, y, 40, 32, "+", press(1));
+    }
+  };
+
+  // src/scenes/GameScene.ts
+  var import_phaser9 = __toESM(require_phaser(), 1);
+
+  // src/entities/Interactable.ts
+  var import_phaser6 = __toESM(require_phaser(), 1);
+  var Interactable = class extends import_phaser6.default.GameObjects.Image {
+    constructor(scene, data_) {
+      super(scene, data_.x, data_.y, data_.texture);
+      this.data_ = data_;
+      this.count = 0;
+      scene.add.existing(this);
+      this.setDepth(this.y + this.height / 2);
+    }
+    /** false = tidak menampilkan tanda seru lagi. */
+    get canInteract() {
+      return true;
+    }
+    /** Dipanggil saat tombol Aksi ditekan. null = tanpa pesan. */
+    interact() {
+      const { messages } = this.data_;
+      const message = messages[Math.min(this.count, messages.length - 1)];
+      this.count++;
+      return message;
+    }
+  };
+
+  // src/entities/Chest.ts
+  var Chest = class extends Interactable {
+    constructor(scene, x, y, onOpen) {
+      super(scene, { x, y, texture: "sign", messages: [] });
+      this.onOpen = onOpen;
+      this.opened = false;
+      this.setTexture("chest0");
+      this.setDepth(y + this.height / 2);
+    }
+    get canInteract() {
+      return !this.opened;
+    }
+    interact() {
+      if (this.opened) return null;
+      this.opened = true;
+      this.scene.time.delayedCall(150, () => this.setTexture("chest1"));
+      this.scene.time.delayedCall(350, () => this.setTexture("chest2"));
+      this.scene.tweens.add({ targets: this, scaleX: 1.2, scaleY: 0.85, duration: 120, yoyo: true });
+      this.onOpen();
+      return "Peti terbuka! Level selesai!";
+    }
+  };
+
+  // src/systems/ScoreSystem.ts
+  var ScoreSystem = class {
+    constructor(total) {
+      this.total = total;
+      this.collected = /* @__PURE__ */ new Set();
+    }
+    /** true hanya pada pengambilan pertama. */
+    collect(id) {
+      if (id < 0 || id >= this.total || this.collected.has(id)) return false;
+      this.collected.add(id);
+      return true;
+    }
+    get score() {
+      return this.collected.size;
+    }
+  };
+
+  // src/systems/CoinSystem.ts
+  var CoinSystem = class {
+    constructor(scene, player, points) {
+      this.scene = scene;
+      this.score = new ScoreSystem(points.length);
+      points.forEach(([x, y], id) => {
+        const coin = scene.physics.add.staticSprite(x, y, "coin", "c0");
+        coin.setDepth(y + 5).play("coin-spin");
+        scene.physics.add.overlap(player, coin, () => this.collect(id, coin));
+      });
+    }
+    collect(id, coin) {
+      if (!this.score.collect(id)) return;
+      const { x, y } = coin;
+      coin.destroy();
+      playCoin();
+      this.effect(x, y);
+      const { score, total } = this.score;
+      this.scene.game.events.emit(EVENTS.score, score);
+      if (score === total) this.scene.game.events.emit(EVENTS.dialog, "Hebat! Semua koin terkumpul!");
+    }
+    effect(x, y) {
+      const label = this.scene.add.text(x, y - 8, "+1", FONT).setOrigin(0.5).setDepth(1e4);
+      label.setStroke("#fff6e4", 3);
+      this.scene.tweens.add({ targets: label, y: y - 24, alpha: 0, duration: 600, onComplete: () => label.destroy() });
+      for (let i = 0; i < 6; i++) {
+        const angle = i / 6 * Math.PI * 2;
+        const spark = this.scene.add.rectangle(x, y, 2, 2, 16766571).setDepth(1e4);
+        this.scene.tweens.add({
+          targets: spark,
+          x: x + Math.cos(angle) * 14,
+          y: y + Math.sin(angle) * 14,
+          alpha: 0,
+          duration: 350,
+          onComplete: () => spark.destroy()
+        });
+      }
+    }
+  };
+
+  // src/entities/Player.ts
+  var import_phaser7 = __toESM(require_phaser(), 1);
+
+  // src/systems/movement.ts
+  var DEAD_ZONE = 0.2;
+  function computeVelocity(x, y, speed) {
+    const length = Math.hypot(x, y);
+    if (length < DEAD_ZONE) return { x: 0, y: 0 };
+    return { x: x / length * speed, y: y / length * speed };
+  }
+  function facingFrom(x, y, previous) {
+    if (x === 0 && y === 0) return previous;
+    if (Math.abs(x) > Math.abs(y)) return x < 0 ? "left" : "right";
+    return y < 0 ? "up" : "down";
+  }
+  function findNearest(px, py, items, radius) {
+    let best = -1;
+    let bestDistance = radius;
+    items.forEach((item, i) => {
+      const d = Math.hypot(item.x - px, item.y - py);
+      if (d <= bestDistance) {
+        best = i;
+        bestDistance = d;
+      }
+    });
+    return best;
+  }
+
+  // src/entities/Player.ts
+  var Player = class extends import_phaser7.default.Physics.Arcade.Sprite {
+    constructor(scene, x, y) {
+      super(scene, x, y, "kay", "down0");
+      this.facing = "down";
+      scene.add.existing(this);
+      scene.physics.add.existing(this);
+      const body = this.body;
+      body.setSize(10, 7);
+      body.setOffset(3, 15);
+      this.setCollideWorldBounds(true);
+    }
+    move(inputX, inputY) {
+      const v = computeVelocity(inputX, inputY, PLAYER_SPEED);
+      this.setVelocity(v.x, v.y);
+      this.facing = facingFrom(v.x, v.y, this.facing);
+      const moving = v.x !== 0 || v.y !== 0;
+      const side = this.facing === "left" || this.facing === "right";
+      this.setFlipX(this.facing === "right");
+      this.anims.play(`${moving ? "walk" : "idle"}-${side ? "side" : this.facing}`, true);
+      this.setDepth(this.y + this.height / 2);
+    }
+  };
+
+  // src/systems/InteractionSystem.ts
+  var import_phaser8 = __toESM(require_phaser(), 1);
+  var InteractionSystem = class {
+    constructor(scene, items) {
+      this.scene = scene;
+      this.items = items;
+      this.target = null;
+      this.bubble = scene.add.image(0, 0, "bubble").setVisible(false).setDepth(1e4);
+      scene.game.events.on(EVENTS.action, this.activate, this);
+      scene.events.once(import_phaser8.default.Scenes.Events.SHUTDOWN, () => {
+        scene.game.events.off(EVENTS.action, this.activate, this);
+      });
+    }
+    update(x, y, time) {
+      const items = this.items.filter((item) => item.canInteract);
+      const index = findNearest(x, y, items, INTERACT_RADIUS);
+      this.target = index >= 0 ? items[index] : null;
+      this.bubble.setVisible(this.target !== null);
+      if (this.target) {
+        const bob = Math.round(Math.sin(time / 180) * 2);
+        this.bubble.setPosition(this.target.x, this.target.y - this.target.height + 2 + bob);
+      }
+    }
+    activate() {
+      if (!this.target?.canInteract || this.scene.scene.isPaused()) return;
+      const message = this.target.interact();
+      if (message) this.scene.game.events.emit(EVENTS.dialog, message);
+    }
+  };
+
+  // src/systems/inputState.ts
+  var inputState = {
+    joyX: 0,
+    joyY: 0,
+    reset() {
+      this.joyX = 0;
+      this.joyY = 0;
+    }
+  };
+
+  // src/scenes/GameScene.ts
+  var GameScene = class extends import_phaser9.default.Scene {
+    constructor() {
+      super("GameScene");
+      this.finished = false;
+    }
+    init(data) {
+      this.level = getLevel(data.level ?? 1);
+    }
+    create() {
+      inputState.reset();
+      this.finished = false;
+      this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
+      const level = this.level;
+      this.add.image(0, 0, `ground-${level.id}`).setOrigin(0).setDepth(-1);
+      this.solids = this.physics.add.staticGroup();
+      buildSolids(level).forEach((b) => this.solids.add(this.add.zone(b.x, b.y, b.w, b.h)));
+      Object.entries(level.props).forEach(([kind, points]) => {
+        points?.forEach(([x, y]) => {
+          const image = this.add.image(x, y, kind);
+          image.setDepth(y + image.height / 2);
+        });
+      });
+      const objects = level.objects.map((data) => new Interactable(this, data));
+      objects.push(new Chest(this, level.chest[0], level.chest[1], () => this.finishLevel()));
+      this.player = new Player(this, level.spawn[0], level.spawn[1]);
+      this.physics.add.collider(this.player, this.solids);
+      this.interaction = new InteractionSystem(this, objects);
+      this.coins = new CoinSystem(this, this.player, level.coins);
+      const camera = this.cameras.main;
+      camera.fadeIn(250);
+      camera.setBounds(0, 0, WORLD_W, WORLD_H);
+      camera.startFollow(this.player, true, 0.15, 0.15);
+      this.keys = this.input.keyboard?.addKeys("W,A,S,D,UP,LEFT,DOWN,RIGHT");
+      const resetKeys = () => this.input.keyboard?.resetKeys();
+      this.events.on(import_phaser9.default.Scenes.Events.RESUME, resetKeys);
+      this.events.once(import_phaser9.default.Scenes.Events.SHUTDOWN, () => {
+        this.events.off(import_phaser9.default.Scenes.Events.RESUME, resetKeys);
+      });
+      this.scene.launch("UIScene", { level: level.id });
+      this.scene.bringToTop("UIScene");
+    }
+    update(time) {
+      const k = this.keys;
+      let x = inputState.joyX;
+      let y = inputState.joyY;
+      if (k) {
+        const kx = Number(k.D.isDown || k.RIGHT.isDown) - Number(k.A.isDown || k.LEFT.isDown);
+        const ky = Number(k.S.isDown || k.DOWN.isDown) - Number(k.W.isDown || k.UP.isDown);
+        if (kx !== 0 || ky !== 0) {
+          x = kx;
+          y = ky;
+        }
+      }
+      if (this.finished) x = y = 0;
+      this.player.move(x, y);
+      this.interaction.update(this.player.x, this.player.y + 6, time);
+    }
+    finishLevel() {
+      this.finished = true;
+      playChest();
+      const { score, total } = this.coins.score;
+      const saved = completeLevel(this.level.id, score);
+      this.game.events.emit(EVENTS.complete, score, total, saved);
+    }
+  };
+
+  // src/scenes/UIScene.ts
+  var import_phaser11 = __toESM(require_phaser(), 1);
+
+  // src/ui/VirtualJoystick.ts
+  var import_phaser10 = __toESM(require_phaser(), 1);
+  var HOME_X = 64;
+  var HOME_Y = GAME_H - 60;
+  var RADIUS = 34;
+  var VirtualJoystick = class {
+    constructor(scene) {
+      this.scene = scene;
+      this.enabled = true;
+      this.pointerId = null;
+      this.base = scene.add.circle(HOME_X, HOME_Y, RADIUS, COLORS.cream, 0.45).setStrokeStyle(2, COLORS.ink, 0.6);
+      this.knob = scene.add.circle(HOME_X, HOME_Y, 15, COLORS.pink, 0.9).setStrokeStyle(2, COLORS.ink);
+      scene.input.on("pointerdown", this.down, this);
+      scene.input.on("pointermove", this.moveKnob, this);
+      scene.input.on("pointerup", this.up, this);
+      scene.input.on("pointerupoutside", this.up, this);
+      scene.game.events.on(import_phaser10.default.Core.Events.BLUR, this.release, this);
+      scene.game.events.on(import_phaser10.default.Core.Events.HIDDEN, this.release, this);
+      scene.events.once(import_phaser10.default.Scenes.Events.SHUTDOWN, () => this.destroy());
+    }
+    release() {
+      this.pointerId = null;
+      this.base.setPosition(HOME_X, HOME_Y);
+      this.knob.setPosition(HOME_X, HOME_Y);
+      inputState.reset();
+    }
+    down(pointer) {
+      if (this.pointerId !== null || !this.enabled || this.scene.scene.isPaused("GameScene")) return;
+      if (pointer.x > GAME_W * 0.45 || pointer.y < 50) return;
+      this.pointerId = pointer.id;
+      const x = import_phaser10.default.Math.Clamp(pointer.x, RADIUS + 4, GAME_W * 0.45);
+      const y = import_phaser10.default.Math.Clamp(pointer.y, 60, GAME_H - RADIUS - 4);
+      this.base.setPosition(x, y);
+      this.moveKnob(pointer);
+    }
+    moveKnob(pointer) {
+      if (pointer.id !== this.pointerId) return;
+      const dx = pointer.x - this.base.x;
+      const dy = pointer.y - this.base.y;
+      const length = Math.hypot(dx, dy);
+      const scale = length > RADIUS ? RADIUS / length : 1;
+      this.knob.setPosition(this.base.x + dx * scale, this.base.y + dy * scale);
+      inputState.joyX = dx * scale / RADIUS;
+      inputState.joyY = dy * scale / RADIUS;
+    }
+    up(pointer) {
+      if (pointer.id === this.pointerId) this.release();
+    }
+    destroy() {
+      this.scene.input.off("pointerdown", this.down, this);
+      this.scene.input.off("pointermove", this.moveKnob, this);
+      this.scene.input.off("pointerup", this.up, this);
+      this.scene.input.off("pointerupoutside", this.up, this);
+      this.scene.game.events.off(import_phaser10.default.Core.Events.BLUR, this.release, this);
+      this.scene.game.events.off(import_phaser10.default.Core.Events.HIDDEN, this.release, this);
+      inputState.reset();
+    }
+  };
+
+  // src/scenes/UIScene.ts
+  var UIScene = class extends import_phaser11.default.Scene {
+    constructor() {
+      super("UIScene");
+      this.paused = false;
+      this.finished = false;
+      this.level = 1;
+    }
+    init(data) {
+      this.level = data.level ?? 1;
+    }
+    create() {
+      this.paused = false;
+      this.finished = false;
+      this.panel(6, 6, 108, 28);
+      this.add.text(12, 9, "KAY ADVENTURE", FONT);
+      this.add.text(12, 20, `Level ${this.level}`, FONT);
+      this.add.image(70, 25, "coin", "c0");
+      this.hud = this.add.text(79, 20, "0", FONT);
+      this.joystick = new VirtualJoystick(this);
+      this.createActionButton();
+      createButton(this, GAME_W - 24, 20, 32, 28, "", () => this.togglePause());
+      this.add.rectangle(GAME_W - 28, 20, 4, 12, COLORS.ink);
+      this.add.rectangle(GAME_W - 20, 20, 4, 12, COLORS.ink);
+      this.createDialog();
+      this.createPauseMenu();
+      this.createCompleteMenu();
+      const keyboard = this.input.keyboard;
+      keyboard?.on("keydown-E", this.action, this);
+      keyboard?.on("keydown-SPACE", this.action, this);
+      keyboard?.on("keydown-ESC", this.togglePause, this);
+      this.game.events.on(EVENTS.dialog, this.showDialog, this);
+      this.game.events.on(EVENTS.score, this.showScore, this);
+      this.game.events.on(EVENTS.complete, this.onComplete, this);
+      this.showDialog(getLevel(this.level).name);
+      this.events.once(import_phaser11.default.Scenes.Events.SHUTDOWN, () => {
+        keyboard?.off("keydown-E", this.action, this);
+        keyboard?.off("keydown-SPACE", this.action, this);
+        keyboard?.off("keydown-ESC", this.togglePause, this);
+        this.game.events.off(EVENTS.dialog, this.showDialog, this);
+        this.game.events.off(EVENTS.score, this.showScore, this);
+        this.game.events.off(EVENTS.complete, this.onComplete, this);
+      });
+    }
+    panel(x, y, w, h) {
+      const g = this.add.graphics();
+      g.fillStyle(COLORS.cream, 0.95).fillRoundedRect(x, y, w, h, 6);
+      g.lineStyle(2, COLORS.ink).strokeRoundedRect(x, y, w, h, 6);
+      return g;
+    }
+    createActionButton() {
+      const x = GAME_W - 48;
+      const y = GAME_H - 52;
+      const circle = this.add.circle(x, y, 26, COLORS.mint, 0.95).setStrokeStyle(2, COLORS.ink);
+      this.add.text(x, y, "AKSI", FONT).setOrigin(0.5);
+      circle.setInteractive().on("pointerdown", () => {
+        playClick();
+        this.action();
+      });
+    }
+    action() {
+      if (!this.paused && !this.finished) this.game.events.emit(EVENTS.action);
+    }
+    createDialog() {
+      const bg = this.panel(120, 44, 240, 40);
+      this.dialogText = this.add.text(GAME_W / 2, 64, "", { ...FONT, align: "center", wordWrap: { width: 224 } }).setOrigin(0.5);
+      this.dialog = this.add.container(0, 0, [bg, this.dialogText]).setVisible(false);
+    }
+    showDialog(message) {
+      this.dialogText.setText(message);
+      this.dialog.setVisible(true);
+      this.dialogTimer?.remove();
+      this.dialogTimer = this.time.delayedCall(3e3, () => this.dialog.setVisible(false));
+    }
+    createPauseMenu() {
+      const shade = this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, COLORS.ink, 0.55).setInteractive();
+      const panel = this.panel(160, 54, 160, 170);
+      const title = this.add.text(GAME_W / 2, 74, "JEDA", FONT).setOrigin(0.5);
+      const resume = createButton(this, GAME_W / 2, 108, 130, 30, "Lanjutkan", () => this.togglePause());
+      const restart = createButton(this, GAME_W / 2, 150, 130, 30, "Ulangi Level", () => {
+        this.scene.stop("GameScene");
+        this.scene.start("GameScene", { level: this.level });
+      });
+      const menu = createButton(this, GAME_W / 2, 192, 130, 30, "Menu Utama", () => {
+        this.scene.stop("GameScene");
+        this.scene.start("MenuScene");
+      });
+      this.pauseMenu = this.add.container(0, 0, [shade, panel, title, resume, restart, menu]).setVisible(false);
+      this.setMenuEnabled(this.pauseMenu, false);
+    }
+    /** Tombol yang tersembunyi tidak boleh bisa ditekan. */
+    setMenuEnabled(menuToSet, enabled) {
+      const visit = (object) => {
+        if (object instanceof import_phaser11.default.GameObjects.Container) object.list.forEach(visit);
+        else if (object.input) object.input.enabled = enabled;
+      };
+      visit(menuToSet);
+    }
+    togglePause() {
+      if (this.finished) return;
+      this.paused = !this.paused;
+      this.joystick.release();
+      if (this.paused) this.scene.pause("GameScene");
+      else this.scene.resume("GameScene");
+      this.pauseMenu.setVisible(this.paused);
+      this.setMenuEnabled(this.pauseMenu, this.paused);
+    }
+    showScore(score) {
+      this.hud.setText(`${score}`);
+    }
+    createCompleteMenu() {
+      const shade = this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, COLORS.ink, 0.55).setInteractive();
+      const panel = this.panel(140, 36, 200, 206);
+      const last = this.level === LEVEL_COUNT;
+      const title = this.add.text(GAME_W / 2, 56, last ? "GAME SELESAI!" : "LEVEL SELESAI!", FONT).setOrigin(0.5);
+      this.completeText = this.add.text(GAME_W / 2, 82, "", { ...FONT, align: "center" }).setOrigin(0.5);
+      const go = (level) => () => {
+        this.scene.stop("GameScene");
+        this.scene.start("GameScene", { level });
+      };
+      const buttons = [];
+      if (!last) buttons.push(createButton(this, GAME_W / 2, 122, 140, 30, "Level Berikutnya", go(this.level + 1)));
+      buttons.push(createButton(this, GAME_W / 2, 164, 140, 30, "Main Lagi", go(this.level)));
+      buttons.push(createButton(this, GAME_W / 2, 206, 140, 30, "Menu Utama", () => {
+        this.scene.stop("GameScene");
+        this.scene.start("MenuScene");
+      }));
+      this.completeMenu = this.add.container(0, 0, [shade, panel, title, this.completeText, ...buttons]).setVisible(false);
+      this.setMenuEnabled(this.completeMenu, false);
+    }
+    onComplete(score, total, saved) {
+      this.finished = true;
+      this.joystick.release();
+      this.joystick.enabled = false;
+      this.completeText.setText(`Koin: ${score} / ${total}${saved ? "" : "\nProgres tidak bisa disimpan"}`);
+      this.time.delayedCall(1200, () => {
+        this.dialog.setVisible(false);
+        this.scene.pause("GameScene");
+        this.completeMenu.setVisible(true);
+        playVictory();
+        this.setMenuEnabled(this.completeMenu, true);
+      });
+    }
+  };
+
+  // src/config/gameConfig.ts
+  var gameConfig = {
+    type: import_phaser12.default.AUTO,
+    parent: "game",
+    width: GAME_W,
+    height: GAME_H,
+    pixelArt: true,
+    antialias: false,
+    roundPixels: true,
+    backgroundColor: "#2f2a3b",
+    scale: { mode: import_phaser12.default.Scale.FIT, autoCenter: import_phaser12.default.Scale.CENTER_BOTH },
+    physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } },
+    input: { activePointers: 3 },
+    scene: [BootScene, PreloadScene, MenuScene, LevelSelectScene, SettingsScene, GameScene, UIScene]
+  };
+
+  // src/main.ts
+  new import_phaser13.default.Game(gameConfig);
+  document.getElementById("rotate-skip")?.addEventListener("click", () => {
+    document.getElementById("rotate")?.classList.add("skipped");
+  });
+})();
+</script>
+</html>
